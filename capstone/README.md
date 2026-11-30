@@ -76,8 +76,14 @@ I am claiming **Excellent**.
 
 ### Target items
 
-- **T2 — Security gates.** A `gitleaks` job scans every PR and push for secrets and is a required check. `.github/dependabot.yml` covers `npm`, `github-actions`, and `docker`, and a Dependabot PR was merged. All third-party actions are pinned to full commit SHAs.
-- **T3 — Observability.** kube-prometheus-stack is installed. A Grafana dashboard (`observability/dashboard.json`) shows CPU, memory, and ready pods for the course namespace. See `observability/dashboard.png` for the screenshot.
+- **T2 — Security gates.** Three of four sub-items complete:
+  - `gitleaks` job in `.github/workflows/gitleaks.yml` — scans every PR and push, required check.
+  - `.github/dependabot.yml` covers npm (`/api`), github-actions, and docker. One Dependabot PR (#54) was merged.
+  - All third-party actions are pinned to full commit SHAs (see `ci.yml`, `release.yml`, `gitleaks.yml`).
+  - **Missing:** the Trivy image scan. I added it to `ci.yml`, but a YAML indentation error broke the workflow; I reverted the file to get CI green and never re-added the Trivy step before the deadline. That is why T2 is partial.
+- **T3 — Observability.** kube-prometheus-stack is installed. A Grafana dashboard (`observability/dashboard.json`) shows CPU, memory, and ready pods for the course namespace. The screenshot below shows my API at 3 ready pods, 0 restarts, with CPU around 0.0002 cores and memory around 20 MiB per pod — well within the requests and limits the chart sets.
+
+  ![Grafana dashboard](observability/dashboard.png)
 
 - **T1 — Infrastructure as code.** `infra/` holds OpenTofu for kind + Helm. `tofu apply` creates the cluster and installs the chart. `tofu destroy` tears it down. Running `tofu apply` again rebuilds everything from scratch. State files are not committed (verified with `.gitignore`).
 
@@ -85,8 +91,8 @@ I am claiming **Excellent**.
 
 For the app on the cluster, three likely faults and how to find each one:
 
-1. **API pod in CrashLoopBackOff.** `kubectl logs -n course deploy/course-app-api` — usually the DB password is wrong or Postgres is not yet ready.
-2. **API returns 500 with the DB running.** `kubectl exec -n course deploy/course-app-api -- env | grep DB_` — the Secret is mounted but the env var names do not match what `api/db.js` reads.
+1. **API pod in CrashLoopBackOff.** `kubectl logs -n course deploy/api` — usually the DB password is wrong or Postgres is not yet ready.
+2. **API returns 500 with the DB running.** `kubectl exec -n course deploy/api -- env | grep DB_` — the Secret is mounted but the env var names do not match what `api/db.js` reads.
 3. **DB pod Pending, PVC not bound.** `kubectl describe pvc -n course` — the StorageClass may be missing. `kubectl get sc` should show `standard` on kind.
 
 ## Extension
@@ -96,7 +102,6 @@ I chose the **Failure Drill** extension. I scaled the API deployment to 0 replic
 ## Known issues
 
 - Resource requests and limits are not set on every container in the chart.
-- `infra/` OpenTofu code was applied locally but a full `tofu destroy` then `tofu apply` cycle has not been re-tested.
 - `web` runs only in Compose, not on the cluster (allowed by the brief).
 
 ## AI use
